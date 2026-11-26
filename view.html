@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Site</title><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block}.rb{position:fixed;bottom:10px;inset-inline-start:10px;z-index:9;font:12px system-ui;background:#111c;color:#fff;padding:5px 10px;border-radius:99px;text-decoration:none}.m{font:16px system-ui;text-align:center;padding:20vh 20px}</style></head><body><div class="m" id="m">…</div><script src="render.js"></script><script>
+(async function(){
+ var m=document.getElementById('m');
+ try{
+  var q=new URLSearchParams(location.hash.slice(1)); var d=q.get('d'); if(!d)throw new Error('no data');
+  var pr=await AWC.unpackProject(d); var cur=q.get('p')||pr.pages[0].id;
+  var page=AWC.pageById(pr,cur)||pr.pages[0];
+  var f=document.createElement('iframe'); f.setAttribute('sandbox','allow-scripts allow-forms allow-popups allow-same-origin'.replace(' allow-same-origin',''));
+  f.srcdoc=AWC.renderPage(pr,page,{}); document.body.innerHTML=''; document.body.appendChild(f); document.title=page.title+' | '+(pr.header&&pr.header.brand||pr.name);
+  var a=document.createElement('a');a.className='rb';a.href='./';a.target='_blank';a.textContent='AI Web Creator';document.body.appendChild(a);
+  window.addEventListener('message',function(e){var x=e.data||{}; if(e.source!==f.contentWindow||x.awc!=='nav')return; var p=AWC.findPageByHref(pr,x.href); if(p){history.replaceState(null,'','#d='+d+'&p='+p.id);location.reload();}});
+ }catch(e){m.textContent='⚠ Invalid or damaged site link.';}
+})();
+</script></body></html>

@@ -132,18 +132,30 @@
     }
     var er = new Error('ai_failed'); er.detail = errs.join(' | '); throw er;
   };
+  // Cut a broken/truncated JSON text back to the last point that can be closed, then close it.
+  function repairJson(s, err) {
+    var m = /position (\d+)/.exec(err && err.message || ''), end = m ? +m[1] : s.length, cut = s.slice(0, end);
+    for (var tries = 0; tries < 400 && cut.length > 2; tries++) {
+      var st = [], inS = false, esc = false;
+      for (var i = 0; i < cut.length; i++) { var c = cut[i]; if (inS) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inS = false; } else if (c === '"') inS = true; else if (c === '{' || c === '[') st.push(c); else if (c === '}' || c === ']') st.pop(); }
+      var t = cut.replace(/[,:\s]+$/, ''); if (inS) t += '"';
+      t = t.replace(/,\s*"[^"]*"\s*:?\s*$/, ''); t += st.reverse().map(function (x) { return x === '{' ? '}' : ']'; }).join('');
+      try { return JSON.parse(t); } catch (e) { var k = Math.max(cut.lastIndexOf(','), cut.lastIndexOf('}'), cut.lastIndexOf(']')); if (k <= 0) break; cut = cut.slice(0, k); }
+    }
+    throw new Error('bad_json');
+  }
   A.parseJson = function (t) {
     t = String(t || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/```(?:json)?/gi, '').trim();
     var a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b <= a) throw new Error('no_json');
     var s = t.slice(a, b + 1);
     try { return JSON.parse(s); } catch (e) {
       s = s.replace(/,\s*([}\]])/g, '$1').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''); // trailing commas, control chars
-      return JSON.parse(s);
+      try { return JSON.parse(s); } catch (e2) { return repairJson(s, e2); }
     }
   };
   A.chatJson = async function (messages, o) {
     o = Object.assign({ json: true }, o || {}); var last;
-    for (var k = 0; k < 2; k++) { try { return A.parseJson(await A.chat(messages, o)); } catch (e) { last = e; if (e.message === 'ai_failed') throw e; } }
+    for (var k = 0; k < 3; k++) { try { return A.parseJson(await A.chat(messages, o)); } catch (e) { last = e; if (e.message === 'ai_failed') throw e; } }
     throw last;
   };
   A.test = async function (name) { var t0 = Date.now(); var r = await A.callProvider(name, [{ role: 'user', content: 'Reply with the single word OK' }], { timeout: 30000 }); return { ms: Date.now() - t0, text: String(r).slice(0, 60) }; };
